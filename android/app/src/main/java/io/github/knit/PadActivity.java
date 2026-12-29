@@ -1,0 +1,42 @@
+package io.github.knit;
+
+import android.annotation.SuppressLint;
+import android.os.Bundle;
+import android.view.Gravity;
+import android.view.KeyEvent;
+import android.view.MotionEvent;
+import android.view.View;
+import android.widget.FrameLayout;
+import android.widget.LinearLayout;
+import android.widget.TextView;
+
+/** This phone as the laptop's touchpad and keyboard. The laptop sees a real mouse and keyboard, so it works on the lock screen too. */
+@SuppressLint("ClickableViewAccessibility") public final class PadActivity extends Dark {
+    private Keys keys;
+    /** Keys that are pressed together on the laptop. */
+    static final Object[][] CUTS = {{"Copy", new int[] {29, 46}}, {"Paste", new int[] {29, 47}}, {"Cut", new int[] {29, 45}}, {"Undo", new int[] {29, 44}}, {"Mark all", new int[] {29, 30}}, {"Save", new int[] {29, 31}}, {"Search", new int[] {29, 33}}, {"Next window (Alt Tab)", new int[] {56, 15}}, {"Close window (Alt F4)", new int[] {56, 62}}, {"All windows (Super)", new int[] {125}}, {"Show the desktop", new int[] {125, 32}}, {"Whole screen (F11)", new int[] {87}}, {"Lock (Super L)", new int[] {125, 38}}, {"Picture of the screen", new int[] {99}}, {"Switch screens (Super P)", new int[] {125, 25}}, {"Terminal (Ctrl Alt T)", new int[] {29, 56, 20}}, {"Ctrl Alt Del", new int[] {29, 56, 111}}, {"Next workspace", new int[] {125, 109}}, {"Previous workspace", new int[] {125, 104}}, {"Esc", new int[] {1}}};
+    static void press(Knit.Order o, int... l) { for (int c : l) o.put("c", c, true); for (int i = l.length - 1; i >= 0; i--) o.put("c", l[i], false); }
+    static void cuts(Ui ui, Knit.Order o) { LinearLayout l = ui.column(); LinearLayout r = null; for (int i = 0; i < CUTS.length; i++) { if (i % 2 == 0) { r = ui.row(); l.addView(r, ui.gap(-1, -2, 0, 3, 0, 3)); } int[] k = (int[]) CUTS[i][1]; TextView t = ui.text((String) CUTS[i][0], 14, ui.colour(R.color.ink), false); t.setGravity(Gravity.CENTER); t.setMinHeight(ui.dp(46)); t.setPadding(ui.dp(6), ui.dp(4), ui.dp(6), ui.dp(4)); t.setBackground(ui.press(ui.colour(R.color.back), 12)); t.setOnClickListener(v -> press(o, k)); LinearLayout.LayoutParams p = ui.gap(0, -1, 3, 0, 3, 0); p.weight = 1; r.addView(t, p); } ui.sheet("Shortcuts", l); }
+    @Override protected void onCreate(Bundle b) {
+        begin(b, null, false); put(R.drawable.i_apps, "Shortcuts", () -> cuts(ui, k::hands)); put(R.drawable.i_sliders, "Touchpad settings", this::more); put(R.drawable.i_keyboard, "Keyboard", () -> { if (keys.getVisibility() == View.VISIBLE) keys.shut(); else keys.open(); });
+        FrameLayout pad = new FrameLayout(this); pad.setBackground(Ui.round(FIELD, ui.dp(20))); pad.setContentDescription("Touchpad"); TextView t = ui.text("Slide to move\nTap to click, two fingers for the right button\nTwo fingers to scroll, pinch to zoom\nThree fingers: windows and workspaces, or what you choose\nHold, then slide, to drag", 14, 0xFF5A6472, false); t.setGravity(Gravity.CENTER); t.setLineSpacing(ui.dp(4), 1); pad.addView(t, new FrameLayout.LayoutParams(-2, -2, Gravity.CENTER));
+        Touch touch = new Touch(pad, new Touch.Out() {
+            private float pinch = 1; @Override public void move(float dx, float dy) { k.hands("m", dx, dy); } @Override public void button(int n, boolean down) { int o = n == 2 ? own(4) : -1; if (o < 0) k.hands("b", n, down); else if (down) press(k::hands, (int[]) CUTS[o][1]); } @Override public void scroll(float dx, float dy, boolean end) { int w = k.p.getBoolean("natural", true) ? 1 : -1; if (!end) k.hands("s", dx * w, dy * w); }
+            @Override public void pinch(float by, float x, float y) { pinch *= by; if (pinch > 1.18f || pinch < .85f) { k.hands("c", 29, true); k.hands("s", 0, pinch > 1 ? -15 : 15); k.hands("c", 29, false); pinch = 1; } }
+            @Override public void swipe(int way) { pad.performHapticFeedback(android.view.HapticFeedbackConstants.VIRTUAL_KEY); int n = own(way); if (n >= 0) press(k::hands, (int[]) CUTS[n][1]); } });
+        touch.speed = new float[] {.8f, 1.4f, 2.2f}[k.p.getInt("padspeed", 1)]; touch.tapDrag = k.p.getBoolean("tapdrag", true); mine = touch; pad.setOnTouchListener((v, e) -> { if (t.getVisibility() == View.VISIBLE && e.getActionMasked() == MotionEvent.ACTION_MOVE) t.setVisibility(View.GONE); return touch.on(e); }); page.addView(pad, ui.gap(-1, 0, 10, 0, 10, 0)); ((LinearLayout.LayoutParams) pad.getLayoutParams()).weight = 1;
+        LinearLayout low = ui.row(); int[] n = {1, 2, 3}; String[] name = {"Left button", "Middle button", "Right button"}; for (int i = 0; i < 3; i++) { int me = n[i]; View v = new View(this); v.setBackground(ui.press(0xFF1D3B39, 14)); v.setContentDescription(name[i]); v.setClickable(true); v.setOnTouchListener((x, e) -> { int a = e.getActionMasked(); if (a == MotionEvent.ACTION_DOWN) { x.setPressed(true); k.hands("b", me, true); } else if (a == MotionEvent.ACTION_UP || a == MotionEvent.ACTION_CANCEL) { x.setPressed(false); k.hands("b", me, false); } return true; }); LinearLayout.LayoutParams p = ui.gap(0, ui.dp(54), i == 0 ? 10 : 4, 8, i == 2 ? 10 : 4, 10); p.weight = i == 1 ? 1 : 3; low.addView(v, p); } page.addView(low); keys = new Keys(this, ui, false, k::hands); keys.setVisibility(View.GONE); page.addView(keys, new LinearLayout.LayoutParams(-1, -2)); if (getIntent().getBooleanExtra("keyboard", false)) page.post(keys::open);
+    }
+    private Touch mine;
+    /** What three fingers do: the place in CUTS, or -1 for what it is without a choice. */
+    private static final String[] MOVES = {"Three fingers to the left", "Three fingers up", "Three fingers to the right", "Three fingers down", "Tap with three fingers"}; private static final int[] USUAL = {17, 9, 18, 9, -1};
+    private int own(int way) { int n = k.p.getInt("gesture" + way, USUAL[way]); return n < CUTS.length ? n : USUAL[way]; }
+    private String does(int way) { int n = own(way); return n >= 0 ? (String) CUTS[n][0] : way == 4 ? "Middle button" : "Nothing"; }
+    private void gestures() { LinearLayout l = ui.column(); android.app.Dialog[] d = {null}; for (int i = 0; i < MOVES.length; i++) { int way = i; l.addView(ui.line(R.drawable.i_finger, MOVES[i], does(i), () -> { d[0].dismiss(); choose(way); })); } l.addView(ui.line(R.drawable.i_pad, "All as at the start", null, () -> { android.content.SharedPreferences.Editor e = k.p.edit(); for (int i = 0; i < MOVES.length; i++) e.remove("gesture" + i); e.apply(); d[0].dismiss(); gestures(); })); d[0] = ui.sheet("Your own gestures", l); }
+    private void choose(int way) { LinearLayout l = ui.column(); android.app.Dialog[] d = {null}; for (int i = -1; i < CUTS.length; i++) { int n = i; l.addView(ui.line(own(way) == n ? R.drawable.i_check : R.drawable.i_apps, n < 0 ? way == 4 ? "Middle button" : "Nothing" : (String) CUTS[n][0], null, () -> { k.p.edit().putInt("gesture" + way, n).apply(); d[0].dismiss(); gestures(); })); } d[0] = ui.sheet(MOVES[way], l); }
+    private void more() { LinearLayout l = ui.column(); l.addView(ui.label("Speed")); l.addView(ui.choice(new String[] {"Slow", "Normal", "Fast"}, k.p.getInt("padspeed", 1), n -> { k.p.edit().putInt("padspeed", n).apply(); mine.speed = new float[] {.8f, 1.4f, 2.2f}[n]; })); l.addView(ui.turn(R.drawable.i_pad, "The page follows the fingers", "Off: like an old mouse wheel", k.p.getBoolean("natural", true), on -> k.p.edit().putBoolean("natural", on).apply())); l.addView(ui.turn(R.drawable.i_finger, "Tap, then slide, to drag", null, k.p.getBoolean("tapdrag", true), on -> { k.p.edit().putBoolean("tapdrag", on).apply(); mine.tapDrag = on; })); android.app.Dialog[] d = {null}; l.addView(ui.line(R.drawable.i_finger, "Your own gestures", "Choose what three fingers do", () -> { d[0].dismiss(); gestures(); })); d[0] = ui.sheet("Touchpad", l); }
+    private static java.lang.ref.WeakReference<PadActivity> now; static void end() { PadActivity a = now == null ? null : now.get(); if (a != null) a.finish(); }
+    @Override protected void onStart() { super.onStart(); now = new java.lang.ref.WeakReference<>(this); }
+    @Override protected void onStop() { super.onStop(); keys.free(); }
+    @Override public boolean dispatchKeyEvent(KeyEvent e) { int c = e.getKeyCode(); if (c == KeyEvent.KEYCODE_VOLUME_UP || c == KeyEvent.KEYCODE_VOLUME_DOWN) { if (e.getAction() == KeyEvent.ACTION_DOWN) k.ask("laptop", "volume", c == KeyEvent.KEYCODE_VOLUME_UP ? "up" : "down", null); return true; } return keys.key(e) || super.dispatchKeyEvent(e); }
+}

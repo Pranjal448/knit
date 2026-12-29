@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Knit
+Comment=Connects this laptop, your phone and your tablet
+Exec=@BIN@
+Icon=io.github.knit.Knit
+Terminal=false
+Categories=Utility;
+Keywords=phone;tablet;android;files;remote;touchpad;webcam;microphone;mirror;monitor;
+StartupNotify=true

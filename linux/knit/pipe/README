@@ -1,0 +1,2 @@
+dumbpipe 0.40.4 by n0, https://github.com/n0-computer/dumbpipe (MIT or Apache 2.0). Unchanged.
+adb 37.0.3 from the Android SDK platform tools, https://source.android.com (Apache 2.0, notices in adb-NOTICE.txt). Unchanged. Used only to start the helper on a phone that you have set up for use from afar.
